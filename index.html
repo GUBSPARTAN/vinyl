@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>My Vinyl</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{color-scheme:dark}
+body{margin:0;background:#000;color:#eee;font:15px/1.4 system-ui,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:1;background:#000;padding:calc(env(safe-area-inset-top) + 12px) 12px 8px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0}
+button,input{font:inherit;color:inherit;border:0;border-radius:8px;padding:11px 12px;background:#1c1c1c}
+input{width:100%}
+.tabs{display:flex;gap:4px;background:#111;border-radius:10px;padding:4px;margin:10px 0}
+.tabs button{flex:1;background:none;color:#999}
+.tabs button[aria-pressed=true]{background:#2a2a2a;color:#fff}
+#status{color:#999;margin:0;padding:4px 12px 12px}
+#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px;padding:0 12px 24px}
+@media(min-width:600px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:900px){#grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.cover{aspect-ratio:1;border-radius:4px;overflow:hidden;background:radial-gradient(circle,#000 0 3%,#666 4% 17%,#0a0a0a 18% 46%,#222 47%,#111 49%)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.artist,.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.artist{font-weight:600;margin-top:8px}
+.title{color:#999;font-size:13px}
+dialog{background:#111;color:#eee;border:1px solid #2a2a2a;border-radius:14px;width:min(92vw,400px);padding:20px}
+dialog::backdrop{background:#000c}
+dialog input{margin:6px 0 14px}
+a{color:#fff}
+.primary{background:#eee;color:#000;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>My Vinyl</h1><div><button id="refresh">Refresh</button> <button id="open">Settings</button></div></div>
+  <div class="tabs"><button data-tab="collection">Collection</button><button data-tab="wants">Wantlist</button></div>
+  <input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title">
+</header>
+<p id="status" role="status"></p>
+<main id="grid"></main>
+<dialog id="settings">
+  <form method="dialog" id="form">
+    <h2>Settings</h2>
+    <label>Discogs username<input id="user" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+    <label>Personal access token<input id="token" type="password" autocomplete="off" required></label>
+    <p><a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Get your token from Discogs</a></p>
+    <p class="row"><button type="button" id="close">Close</button><button class="primary">Save and load</button></p>
+    <button type="button" id="forget">Remove my details from this device</button>
+  </form>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+// Saving and reading data on this device
+const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback } catch { return fallback } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)) } catch {} };
+let creds = read('creds', null), lists = read('lists', {});
+let tab = 'collection', busy = {}, errors = {}, progress = {}, session = 0;
+
+// Ask Discogs for one page (up to 100 records)
+async function getPage(kind, page, c) {
+  const path = kind === 'collection' ? 'collection/folders/0/releases' : 'wants';
+  const url = `https://api.discogs.com/users/${encodeURIComponent(c.user)}/${path}?per_page=100&page=${page}&token=${encodeURIComponent(c.token)}`;
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try { res = await fetch(url) }
+    catch { throw new Error('Could not reach Discogs. Check your internet and your token, wait a minute, then tap Refresh.') }
+    if (res.status === 429 && attempt < 3) { await new Promise(done => setTimeout(done, 30000)); continue }
+    if (res.ok) return res.json();
+    const messages = {
+      401: 'Discogs rejected your token. Open Settings and paste it again.',
+      403: 'This list is private. Check that the username and token belong to the same account.',
+      404: 'Discogs has no user with that name. Check the spelling in Settings.',
+      429: 'Discogs is busy. Wait a minute, then tap Refresh.'
+    };
+    throw new Error(messages[res.status] || `Discogs had a problem (code ${res.status}). Try again shortly.`);
+  }
+}
+
+// Keep only what the app shows, so it fits on the phone
+function toRecord(item) {
+  const info = item.basic_information;
+  const artist = info.artists.map((a, i) => {
+    const name = a.name.replace(/ \(\d+\)$/, '');
+    if (i === info.artists.length - 1) return name;
+    return name + (a.join && a.join !== ',' ? ` ${a.join} ` : ', ');
+  }).join('');
+  return { artist, title: info.title, cover: info.cover_image || info.thumb || '' };
+}
+
+async function load(kind) {
+  if (!creds || busy[kind]) return;
+  const mine = session, c = creds;
+  busy[kind] = true; errors[kind] = ''; progress[kind] = ''; render();
+  try {
+    const items = [];
+    let page = 1, pages = 1;
+    do {
+      const data = await getPage(kind, page, c);
+      if (mine !== session) return;
+      pages = data.pagination.pages;
+      items.push(...(data.releases || data.wants).map(toRecord));
+      progress[kind] = `page ${page} of ${pages}`; render();
+    } while (++page <= pages);
+    items.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
+    lists[kind] = items; write('lists', lists);
+  } catch (error) {
+    if (mine === session) errors[kind] = error.message;
+  }
+  if (mine === session) { busy[kind] = false; render() }
+}
+
+const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className; node.textContent = text || '';
+  return node;
+}
+function card(record) {
+  const box = el('article', ''), cover = el('div', 'cover');
+  if (record.cover) {
+    const img = el('img', '');
+    img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
+    img.onerror = () => img.remove();
+    img.src = record.cover; cover.append(img);
+  }
+  box.append(cover, el('div', 'artist', record.artist), el('div', 'title', record.title));
+  return box;
+}
+function render() {
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
+  const all = lists[tab] || [], query = plain($('search').value.trim());
+  const shown = all.filter(r => plain(`${r.artist} ${r.title}`).includes(query));
+  let message = '';
+  if (!creds) message = 'Open Settings to connect your Discogs account.';
+  else if (errors[tab]) message = errors[tab] + (all.length ? ' Showing your last saved copy.' : '');
+  else if (busy[tab]) message = `Loading from Discogs… ${progress[tab]}`;
+  else if (lists[tab] && !all.length) message = 'Nothing here yet. Add records on Discogs, then tap Refresh.';
+  else if (all.length) message = shown.length ? `${shown.length} records` : 'No matches for that search.';
+  $('status').textContent = message;
+  $('grid').replaceChildren(...shown.map(card));
+}
+
+function openSettings() {
+  $('user').value = creds?.user || ''; $('token').value = creds?.token || '';
+  $('settings').showModal();
+}
+function reset(newCreds) {
+  session++; creds = newCreds; lists = {}; busy = {}; errors = {};
+  write('creds', creds); write('lists', lists); render();
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab; render();
+  if (!lists[tab]) load(tab);
+});
+$('search').oninput = render;
+$('refresh').onclick = () => creds ? load(tab) : openSettings();
+$('open').onclick = openSettings;
+$('close').onclick = () => $('settings').close();
+$('forget').onclick = () => { reset(null); $('settings').close() };
+$('form').onsubmit = () => { reset({ user: $('user').value.trim(), token: $('token').value.trim() }); load(tab) };
+
+render();
+if (!creds) openSettings(); else if (!lists[tab]) load(tab);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
