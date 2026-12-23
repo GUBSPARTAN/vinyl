@@ -7,6 +7,8 @@
 <title>My Vinyl</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&family=Playfair+Display:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -40,9 +42,6 @@ select{font:inherit;color:inherit;background:#1c1c1c;border:0;border-radius:8px;
 .card,.slot{background:none;padding:0;border-radius:0}
 .card{text-align:left;min-width:0}
 .card .cover,.slot .cover{width:100%}
-#crate{--s:min(68vw,320px,42vh);display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;padding:16px calc(50% - var(--s)/2)}
-.slot{flex:0 0 var(--s);scroll-snap-align:center}
-#caption{text-align:center;padding:0 16px 90px}
 #add{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:2;background:#eee;color:#000;font-weight:600;border-radius:99px;padding:15px 20px;box-shadow:0 4px 20px #000}
 dialog.full{width:100%;max-width:600px;height:100%;max-height:100%;border:0;border-radius:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 40px}
 #term{margin:0 0 8px}
@@ -56,16 +55,94 @@ button:disabled{opacity:.5}
 .track{padding:6px 0;border-bottom:1px solid #222}
 .notes{white-space:pre-wrap;overflow-wrap:anywhere}
 #toast{position:fixed;inset:auto 16px 90px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);background:#eee;color:#000;border:0;border-radius:10px;padding:12px 16px}
+#crate{--s:max(150px,min(74vw,calc(100dvh - 520px)));position:relative;isolation:isolate;overflow:hidden;height:calc(var(--s)*1.6 + 30px);touch-action:none;user-select:none}
+.leaf{position:absolute;bottom:8px;left:calc(50% - var(--s)/2);width:var(--s);height:var(--s);transform-origin:bottom center;background:#111;border-radius:4px;box-shadow:0 -2px 10px #000a}
+.leaf .cover,.flip .cover{width:100%;height:100%}
+.leaf img,.flip img{pointer-events:none}
+.divider{background:#181818;border-top:2px solid #444;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#999}
+.divider strong{font-size:96px;line-height:1;color:#eee}
+.tab{position:absolute;bottom:100%;width:20%;text-align:center;background:#2a2a2a;border-radius:8px 8px 0 0;padding:3px 0;font-weight:700;color:#fff}
+#caption{text-align:center;padding:4px 16px 70px}
+#jump{position:fixed;z-index:2;left:8px;right:62px;bottom:calc(env(safe-area-inset-bottom) + 8px);display:flex;overflow-x:auto;background:#111;border-radius:10px}
+#jump button{flex:1 0 24px;padding:12px 0;background:none;font-size:13px;color:#999}
+#jump button[aria-current=true]{color:#fff;font-weight:700}
+body.crate #add{font-size:0;padding:0;width:46px;height:46px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px)}
+body.crate #add::after{content:"+";font-size:26px}
+#flow{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden}
+#stage{position:absolute;inset:0;overflow:hidden;isolation:isolate;touch-action:none;user-select:none}
+.flip{position:absolute;left:50%;top:44%;width:var(--f);height:var(--f);margin:calc(var(--f)/-2) 0 0 calc(var(--f)/-2);background:#111;-webkit-box-reflect:below 2px linear-gradient(transparent 70%,#0004)}
+#flowCaption{position:absolute;left:60px;right:60px;bottom:calc(env(safe-area-inset-bottom) + 6px);text-align:center;pointer-events:none;text-shadow:0 0 6px #000}
+.edge{position:absolute;top:44%;z-index:2;width:36px;height:36px;padding:0;border-radius:50%;background:#1c1c1ccc}
+/* theme, fonts and safe areas */
+:root{--bg:#000;--font:Inter,sans-serif}
+body{background:var(--page,#000);font-family:var(--font),system-ui;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+header{background:var(--bg)}
+dialog,#jump{background:color-mix(in srgb,var(--bg),#fff 7%)}
+#add{right:calc(env(safe-area-inset-right) + 16px)}
+/* outlined buttons */
+button{background:transparent;border:1px solid #ffffff30;border-radius:999px;cursor:pointer;transition:transform .15s,background .2s,border-color .2s,box-shadow .2s}
+input,select{border:1px solid #ffffff26;background:#ffffff0d}
+@media(hover:hover){button:hover{border-color:#ffffff80}}
+button:active:not(:disabled){transform:scale(.95);background:#ffffff1f;box-shadow:0 0 14px #ffffff33}
+.card,#jump button,.tabs button,.star{border:0}
+.card{display:flex;flex-direction:column;justify-content:flex-start;border-radius:0}
+.primary,#add{background:#eee;color:#000;border-color:#eee}
+button[aria-pressed=true]{border-color:#fff;background:#ffffff1a}
+/* sliding tab pill */
+.tabs{position:relative;border-radius:999px}
+.tabs::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 6px);border:1px solid #ffffff40;background:#ffffff14;border-radius:999px;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.tabs:has([data-tab=wants][aria-pressed=true])::before{transform:translateX(calc(100% + 4px))}
+.tabs button,.tabs button[aria-pressed=true]{position:relative;background:none}
+/* modal motion */
+dialog{opacity:0;transform:translateY(16px) scale(.96);transition:opacity .22s,transform .3s cubic-bezier(.2,1.3,.4,1),overlay .3s allow-discrete,display .3s allow-discrete}
+dialog[open]{opacity:1;transform:none}
+@starting-style{dialog[open]{opacity:0;transform:translateY(16px) scale(.96)}}
+/* appearance and ratings */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+input[type=color]{width:60px;height:46px;flex:none;padding:4px}
+.hint,.stars{color:#999;font-size:13px}
+.stars{letter-spacing:2px}
+.stars:empty{display:none}
+.star{font-size:30px;padding:4px 8px}
+/* Cover Flow fits inside the screen and clear of the camera cutout */
+#flow{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;background:#000}
+#stage{inset:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 64px) env(safe-area-inset-left)}
+.flip{top:46%}
+#flowCaption{bottom:calc(env(safe-area-inset-bottom) + 4px)}
+#flowClose{left:calc(env(safe-area-inset-left) + 8px)!important}
+#flowSettings{right:calc(env(safe-area-inset-right) + 8px)!important}
+@media (orientation:landscape) and (max-height:600px){
+header{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding-top:calc(env(safe-area-inset-top) + 6px)}
+header h1{display:none}
+.tabs{margin:0;flex:1}
+header>.row:last-child{flex:2}
+body.crate main{display:grid;grid-template-columns:3fr 2fr;align-items:center}
+body.crate #crate{--s:max(120px,calc((100dvh - 180px)/1.6))}
+body.crate #caption{padding-bottom:0}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#backdrop{position:fixed;z-index:-1;pointer-events:none;top:-40px;left:-40px;right:-40px;height:calc(100lvh + 80px);background-size:cover;background-position:center}
+body.photo{text-shadow:0 1px 4px #000}
+body.photo header{background:#0009;backdrop-filter:blur(14px)}
+body.photo #settings::backdrop{background:#0003}
+input[type=range]{padding:0;border:0;background:none;accent-color:#eee}
 </style>
 </head>
 <body>
+<div id="backdrop" aria-hidden="true"></div>
 <header>
   <div class="row"><h1>My Vinyl</h1><div><button id="refresh">Refresh</button> <button id="open">Settings</button></div></div>
   <div class="tabs"><button data-tab="collection">Collection</button><button data-tab="wants">Wantlist</button></div>
-  <div class="row"><input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title"><button id="view">Crate</button></div>
+  <div class="row"><input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title"><button id="view">Crate</button><button id="flowOpen">Cover Flow</button></div>
 </header>
 <p id="status" role="status"></p>
 <main><div id="grid"></div><div id="crate" hidden></div><div id="caption" hidden></div></main>
+<nav id="jump" aria-label="Jump to letter" hidden></nav>
+<dialog id="flow" aria-label="Cover Flow">
+  <div id="stage"></div><div id="flowCaption"></div>
+  <button class="edge" id="flowClose" style="left:8px" aria-label="Exit Cover Flow">✕</button>
+  <button class="edge" id="flowSettings" style="right:8px" aria-label="Settings">⚙</button>
+</dialog>
 <button id="add">+ Add vinyl</button>
 <dialog id="adder" class="full">
   <div class="row"><h2>Add vinyl</h2><button id="addClose">Close</button></div>
@@ -88,6 +165,19 @@ button:disabled{opacity:.5}
     <p class="row"><button type="button" id="close">Close</button><button class="primary">Save and load</button></p>
     <button type="button" id="forget">Remove my details from this device</button>
   </form>
+  <h3>Appearance</h3>
+  <div class="chips"><button type="button" data-theme="oled">OLED Black</button><button type="button" data-theme="charcoal">Charcoal</button><button type="button" data-theme="slate">Slate</button><button type="button" data-theme="grooves">Grooves</button><button type="button" data-theme="custom">Custom</button><button type="button" data-theme="photo">My image</button></div>
+  <div class="row"><input type="color" id="custom" aria-label="Pick a colour"><input id="hex" maxlength="7" aria-label="Hex colour code"></div>
+  <p class="hint">Light colours are darkened so text stays readable.</p>
+  <input type="file" id="photo" accept="image/*" hidden>
+  <div id="photoTools">
+    <div class="chips"><button type="button" id="photoChoose">Choose image</button><button type="button" id="photoRemove">Remove image</button></div>
+    <label>Blur<input type="range" id="blur" min="0" max="20"></label>
+    <label>Darken<input type="range" id="dim" min="10" max="80"></label>
+  </div>
+  <p class="hint" id="photoNote" role="status"></p>
+  <div class="chips"><button type="button" data-font="Inter" style="font-family:Inter">Inter</button><button type="button" data-font="Space Grotesk" style="font-family:'Space Grotesk'">Space Grotesk</button><button type="button" data-font="Playfair Display" style="font-family:'Playfair Display'">Playfair Display</button><button type="button" data-font="JetBrains Mono" style="font-family:'JetBrains Mono'">JetBrains Mono</button></div>
+  <p><button type="button" id="done">Done</button> <span class="hint">Version 6</span></p>
 </dialog>
 <script>
 const $ = id => document.getElementById(id);
@@ -100,16 +190,16 @@ let tab = 'collection', busy = {}, errors = {}, progress = {}, session = 0;
 // Every Discogs request goes through here, to respect the rate limit
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 let stamps = [], pauseUntil = 0, dirty = {};
-async function api(path, params = {}, method = 'GET', c = creds) {
+async function api(path, params = {}, method = 'GET', c = creds, body) {
   const url = `https://api.discogs.com${path}?${new URLSearchParams({ ...params, token: c.token })}`;
   for (let attempt = 0; ; attempt++) {
     while (Date.now() < pauseUntil || (stamps = stamps.filter(t => Date.now() - t < 60000)).length >= 55) await sleep(1000);
     stamps.push(Date.now());
     let res;
-    try { res = await fetch(url, { method, cache: 'no-store' }) }
+    try { res = await fetch(url, { method, cache: 'no-store', ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) }) }
     catch { throw new Error(method === 'GET'
       ? 'Could not reach Discogs. Check your internet and token, wait a minute, then try again.'
-      : 'Discogs did not confirm the add. Check your list on Discogs before trying again.') }
+      : 'Discogs did not confirm the change. Check Discogs before trying again.') }
     const left = res.headers.get('X-Discogs-Ratelimit-Remaining');
     if (left !== null && Number(left) < 3) pauseUntil = Date.now() + 10000;
     if (res.status === 429 && attempt < 3) { pauseUntil = Date.now() + 30000; continue }
@@ -128,7 +218,7 @@ const getPage = (kind, page, c) => api(userPath(c, kind === 'collection' ? 'coll
 
 const cleanName = name => name.replace(/ \(\d+\)|\*/g, '');
 const byName = (a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title);
-const stale = kind => !lists[kind] || lists[kind].some(r => !r.id);
+const stale = kind => !lists[kind] || lists[kind].some(r => !r.id || r.rating === undefined);
 function toRecord(item) {
   const info = item.basic_information, notes = item.notes;
   const artist = info.artists.map((a, i) => {
@@ -137,7 +227,7 @@ function toRecord(item) {
     return name + (a.join && a.join !== ',' ? ` ${a.join} ` : ', ');
   }).join('');
   const myNotes = Array.isArray(notes) ? notes.filter(n => n.field_id === 3).map(n => n.value).join('\n') : notes || '';
-  return { id: item.id, artist, title: info.title, year: info.year || '', cover: info.cover_image || info.thumb || '', myNotes };
+  return { id: item.id, rating: item.rating || 0, instance: item.instance_id, folder: item.folder_id, artist, title: info.title, year: info.year || '', cover: info.cover_image || info.thumb || '', myNotes };
 }
 
 async function load(kind) {
@@ -182,36 +272,155 @@ function sleeve(record) {
 }
 function card(record) {
   const box = el('button', 'card');
-  box.append(sleeve(record), el('div', 'artist', record.artist), el('div', 'title', record.title));
+  box.append(sleeve(record), el('div', 'artist', record.artist), el('div', 'title', record.title), badge(record));
   box.onclick = () => showDetail(record);
   return box;
 }
 
-// Crate view
-let view = read('view', 'grid'), drawn = '', crateItems = [], focus = 0, waiting = false;
-const step = () => $('crate').firstElementChild?.offsetWidth || 1;
-function slot(record, i) {
-  const box = el('button', 'slot');
-  box.setAttribute('aria-label', `${record.artist}, ${record.title}`);
-  box.append(sleeve(record));
-  box.onclick = () => i === focus ? showDetail(record) : $('crate').scrollTo({ left: i * step(), behavior: 'smooth' });
+// Browsing views
+let view = read('view', 'grid'), drawn = '', lastScreen, currentId, shownItem, records = [], deck = [], letters = [];
+const letterOf = r => { const c = plain(r.artist)[0]?.toUpperCase() || ''; return /[A-Z]/.test(c) ? c : '#' };
+const plural = n => `${n} record${n === 1 ? '' : 's'}`;
+const currentIn = list => list.findIndex(x => (x.record || x).id === currentId);
+
+// One gesture engine for both views: drag, flick, snap and tap
+function scroller(stage, axis, pixels, count, draw, tap) {
+  let pos = 0, target = 0, frame = 0, drag = null, wheelAt = 0;
+  const sign = axis === 'y' ? 1 : -1; // pull down, or swipe left, for the next record
+  const point = e => axis === 'y' ? e.clientY : e.clientX;
+  const clamp = v => Math.max(0, Math.min(count() - 1, v));
+  let velocity = 0;
+  const animate = last => frame = requestAnimationFrame(now => {
+    const dt = Math.min(.032, Math.max(0, now - last) / 1000);
+    velocity += (170 * (target - pos) - 23 * velocity) * dt;
+    pos = clamp(pos + velocity * dt);
+    const done = Math.abs(target - pos) < .002 && Math.abs(velocity) < .03;
+    if (done) pos = target;
+    draw(pos);
+    if (!done) animate(now);
+  });
+  const go = (i, v = 0) => { cancelAnimationFrame(frame); velocity = v; target = clamp(Math.round(i)); animate(performance.now()) };
+  const jump = i => { cancelAnimationFrame(frame); pos = target = clamp(i); draw(pos) };
+  stage.onpointerdown = e => {
+    cancelAnimationFrame(frame); stage.setPointerCapture(e.pointerId);
+    drag = { from: point(e), start: pos, last: point(e), time: e.timeStamp, speed: 0, moved: 0, hit: e.target.closest('[data-i]') };
+  };
+  stage.onpointermove = e => {
+    if (!drag) return;
+    const at = point(e);
+    drag.speed = sign * (at - drag.last) / Math.max(8, e.timeStamp - drag.time);
+    drag.last = at; drag.time = e.timeStamp;
+    drag.moved = Math.max(drag.moved, Math.abs(at - drag.from));
+    pos = clamp(drag.start + sign * (at - drag.from) / pixels);
+    draw(pos);
+  };
+  stage.onpointerup = stage.onpointercancel = e => {
+    if (!drag) return;
+    const { moved, speed, time, hit } = drag; drag = null;
+    if (e.type === 'pointerup' && moved < 8 && hit) {
+      const i = Number(hit.dataset.i), front = i === Math.round(pos);
+      go(i);
+      if (front) tap(i);
+    } else {
+      const v = e.timeStamp - time < 100 ? speed : 0;
+      go(pos + v * 220 / pixels, Math.max(-12, Math.min(12, v * 1000 / pixels)));
+    }
+  };
+  stage.onwheel = e => {
+    e.preventDefault();
+    if (Date.now() - wheelAt > 90) { wheelAt = Date.now(); go(target + Math.sign(e.deltaY || e.deltaX)) }
+  };
+  return { go, jump };
+}
+
+// Only the covers near the front exist, so big collections stay fast
+function pool(stage, wanted, make) {
+  const have = stage.cards ||= new Map();
+  for (const [i, node] of have) if (!wanted.has(i)) { node.remove(); have.delete(i) }
+  for (const i of wanted) if (!have.has(i)) { const node = make(i); node.dataset.i = i; have.set(i, node); stage.append(node) }
+  return have;
+}
+const clear = stage => { stage.replaceChildren(); stage.cards = new Map() };
+
+function leaf(i) {
+  const item = deck[i];
+  const box = el('div', item.record ? 'leaf' : 'leaf divider');
+  if (item.record) box.append(sleeve(item.record));
+  else {
+    const tab = el('div', 'tab', item.letter);
+    tab.style.left = `${item.group % 5 * 20}%`;
+    box.append(tab, el('strong', '', item.letter), el('span', '', plural(item.count)));
+  }
   return box;
 }
-function tilt() {
-  const position = $('crate').scrollLeft / step(), slots = $('crate').children;
-  focus = Math.max(0, Math.min(slots.length - 1, Math.round(position)));
-  for (let i = Math.max(0, focus - 4); i < Math.min(slots.length, focus + 5); i++) {
-    const d = Math.max(-1, Math.min(1, i - position)), art = slots[i].firstElementChild;
-    art.style.transform = `perspective(700px) rotateY(${-45 * d}deg) scale(${1 - .18 * Math.abs(d)})`;
-    art.style.opacity = 1 - .5 * Math.abs(d);
+function drawCrate(pos) {
+  const base = Math.floor(pos), wanted = new Set();
+  for (let i = Math.max(0, base - 1); i < Math.min(deck.length, base + 6); i++) wanted.add(i);
+  const far = letters.filter(l => l.at >= base + 6).slice(0, 3).map(l => l.at); // tabs peeking from the back
+  far.forEach(i => wanted.add(i));
+  for (const [i, node] of pool($('crate'), wanted, leaf)) {
+    const d = far.includes(i) ? 6 + far.indexOf(i) : i - pos;
+    const flip = Math.min(1, Math.max(0, -d)), back = Math.max(0, d);
+    node.style.transform = flip ? `perspective(1100px) rotateX(${-95 * flip}deg)`
+      : `translateY(calc(var(--s) * ${-.11 * back})) scale(${1 - .045 * back})`;
+    node.style.opacity = flip > .6 ? (1 - flip) / .4 : 1;
+    node.style.visibility = flip === 1 ? 'hidden' : 'visible';
+    node.style.filter = `brightness(${1 - .08 * back})`;
+    node.style.zIndex = deck.length - i;
   }
-  const r = crateItems[focus];
-  $('caption').replaceChildren(...(r ? [el('div', 'artist', r.artist), el('div', '', r.title), el('div', 'title', String(r.year)), el('div', 'title', `${focus + 1} of ${crateItems.length}`)] : []));
+  const item = deck[Math.round(pos)];
+  if (!item || item === shownItem) return;
+  shownItem = item;
+  const r = item.record;
+  if (r) currentId = r.id;
+  $('caption').replaceChildren(...(r
+    ? [el('div', 'artist', r.artist), el('div', 'title', r.title), badge(r), el('div', 'title', `${item.n} / ${records.length}`)]
+    : [el('div', 'artist', item.letter), el('div', 'title', plural(item.count))]));
+  const letter = r ? letterOf(r) : item.letter;
+  document.querySelectorAll('#jump button').forEach(b => b.setAttribute('aria-current', b.textContent === letter));
 }
-$('crate').onscroll = () => {
-  if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; tilt() }) }
-};
 
+function drawFlow(pos) {
+  const area = $('stage'), size = Math.min(area.clientHeight * .84, area.clientWidth * .55), reach = Math.ceil(area.clientWidth / 2 / (size * .17));
+  $('stage').style.setProperty('--f', `${size}px`);
+  const wanted = new Set();
+  for (let i = Math.max(0, Math.floor(pos) - reach); i < Math.min(records.length, Math.ceil(pos) + reach); i++) wanted.add(i);
+  const make = i => { const box = el('div', 'flip'); box.append(sleeve(records[i])); return box };
+  for (const [i, node] of pool($('stage'), wanted, make)) {
+    const d = i - pos, near = Math.max(-1, Math.min(1, d));
+    node.style.transform = `translateX(${near * size * .62 + (d - near) * size * .17}px) perspective(800px) translateZ(${-120 * Math.abs(near)}px) rotateY(${-60 * near}deg)`;
+    node.style.filter = `brightness(${1 - .35 * Math.abs(near)})`;
+    node.style.zIndex = 1000 - Math.round(Math.abs(d) * 10);
+  }
+  const r = records[Math.round(pos)];
+  if (r) currentId = r.id;
+  $('flowCaption').replaceChildren(...(r ? [el('div', 'artist', r.artist), el('div', 'title', r.title), badge(r)] : []));
+}
+
+const crate = scroller($('crate'), 'y', 100, () => deck.length, drawCrate,
+  i => deck[i].record ? showDetail(deck[i].record) : crate.go(i + 1));
+const flow = scroller($('stage'), 'x', 80, () => records.length, drawFlow, i => showDetail(records[i]));
+
+function build(list) {
+  records = [...list].sort((a, b) => letterOf(a).localeCompare(letterOf(b)) || byName(a, b));
+  deck = []; letters = [];
+  records.forEach((record, n) => {
+    const letter = letterOf(record);
+    if (letters.at(-1)?.letter !== letter) {
+      const divider = { letter, count: 0, group: letters.length, at: deck.length };
+      letters.push(divider); deck.push(divider);
+    }
+    letters.at(-1).count++;
+    deck.push({ record, n: n + 1 });
+  });
+}
+function place() {
+  shownItem = null;
+  clear($('crate')); clear($('stage'));
+  if (!records.length) { $('caption').replaceChildren(); $('flowCaption').replaceChildren(); return }
+  if (view === 'crate') crate.jump(Math.max(currentIn(deck), 1));
+  if ($('flow').open) flow.jump(Math.max(currentIn(records), 0));
+}
 function render() {
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
   const all = lists[tab] || [], query = plain($('search').value.trim());
@@ -221,20 +430,160 @@ function render() {
   else if (errors[tab]) message = errors[tab] + (all.length ? ' Showing your last saved copy.' : '');
   else if (busy[tab]) message = `Loading from Discogs… ${progress[tab]}`;
   else if (lists[tab] && !all.length) message = 'Nothing here yet. Tap + Add vinyl to start.';
-  else if (all.length) message = shown.length ? `${shown.length} records` : 'No matches for that search.';
+  else if (all.length) message = shown.length ? plural(shown.length) : 'No matches for that search.';
   $('status').textContent = message;
-  const crate = view === 'crate';
-  $('view').textContent = crate ? 'Grid' : 'Crate';
-  $('grid').hidden = crate; $('crate').hidden = $('caption').hidden = !crate;
+  const crateOn = view === 'crate';
+  if (lastScreen !== view + tab) {
+    lastScreen = view + tab;
+    document.querySelector('main').animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' });
+  }
+  $('view').textContent = crateOn ? 'Grid' : 'Crate';
+  $('grid').hidden = crateOn;
+  $('crate').hidden = $('caption').hidden = $('jump').hidden = !crateOn;
+  document.body.classList.toggle('crate', crateOn);
   const key = view + tab + shown.map(r => r.id);
   if (key === drawn) return; // nothing changed, so keep your place
   drawn = key;
-  const keep = crateItems[focus]?.id;
-  crateItems = crate ? shown : [];
-  $('grid').replaceChildren(...(crate ? [] : shown.map(card)));
-  $('crate').replaceChildren(...crateItems.map(slot));
-  if (crate) { $('crate').scrollLeft = Math.max(0, shown.findIndex(r => r.id === keep)) * step(); tilt() }
+  build(shown);
+  $('grid').replaceChildren(...(crateOn ? [] : shown.map(card)));
+  $('jump').replaceChildren(...letters.map(l => {
+    const button = el('button', '', l.letter);
+    button.onclick = () => crate.jump(l.at);
+    return button;
+  }));
+  place();
 }
+
+// Cover Flow: opened by button, or by turning the phone sideways
+function openFlow() {
+  if ($('flow').open || !creds) return;
+  $('flow').showModal(); place();
+}
+const isPhone = Math.min(screen.width, screen.height) < 600;
+const sideways = () => isPhone && screen.orientation.type.startsWith('landscape');
+screen.orientation.addEventListener('change', () => {
+  if (!sideways()) $('flow').close();
+  else if (!document.querySelector('dialog[open]')) openFlow();
+});
+addEventListener('resize', () => { if ($('flow').open) place() });
+$('flowOpen').onclick = openFlow;
+$('flowClose').onclick = () => $('flow').close();
+$('flowSettings').onclick = () => openSettings();
+$('flow').onclose = place;
+
+// Star ratings: saved on this phone first, sent to Discogs when you ask
+let ratings = read('ratings', {});
+const ratingOf = r => ratings[r.id] ?? r.rating ?? 0;
+const badge = r => el('div', 'stars', '★'.repeat(ratingOf(r)));
+function ratingBox(record) {
+  const box = el('div', ''), note = el('p', 'hint');
+  const stars = [1, 2, 3, 4, 5].map(n => {
+    const star = el('button', 'star');
+    star.setAttribute('aria-label', `Rate ${n} of 5`);
+    star.onclick = () => {
+      ratings[record.id] = ratingOf(record) === n ? 0 : n;
+      write('ratings', ratings); paint(); note.textContent = 'Saved on this phone.';
+    };
+    return star;
+  });
+  const paint = () => stars.forEach((star, i) => star.textContent = i < ratingOf(record) ? '★' : '☆');
+  paint(); box.append(...stars);
+  const copies = () => (lists.collection || []).filter(r => r.id === record.id && r.instance);
+  if (copies().length) {
+    const sync = el('button', '', 'Sync rating to Discogs');
+    sync.onclick = async () => {
+      const c = creds, mine = session, rating = ratingOf(record);
+      sync.disabled = true; note.textContent = 'Syncing…';
+      try {
+        for (const r of copies()) {
+          await api(userPath(c, `collection/folders/${r.folder}/releases/${r.id}/instances/${r.instance}`), {}, 'POST', c, { rating });
+          r.rating = rating;
+        }
+        if (mine !== session) return;
+        record.rating = rating; write('lists', lists);
+        if (ratings[record.id] === rating) { delete ratings[record.id]; write('ratings', ratings) }
+        note.textContent = 'Synced to Discogs ✓';
+      } catch (error) { note.textContent = error.message }
+      sync.disabled = false;
+    };
+    box.append(el('div', ''), sync);
+  }
+  box.append(note);
+  return box;
+}
+
+// Appearance
+const THEMES = { photo: '#000000', oled: '#000000', charcoal: '#171412', slate: '#10151c', grooves: '#111111' };
+let photoUrl = '', look = { theme: 'oled', font: 'Inter', custom: '#1a1026', blur: 6, dim: 45, ...read('look', {}) };
+function darken(hex) {
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const k = Math.min(1, 55 / (.299 * rgb[0] + .587 * rgb[1] + .114 * rgb[2] || 1));
+  return '#' + rgb.map(v => Math.round(v * k).toString(16).padStart(2, '0')).join('');
+}
+function applyLook() {
+  const bg = look.theme === 'custom' ? darken(look.custom) : THEMES[look.theme], root = document.documentElement.style;
+  root.setProperty('--bg', bg);
+  root.setProperty('--page', look.theme === 'grooves' ? 'repeating-radial-gradient(circle at 50% -30%, #1a1a1a 0 2px, #0e0e0e 2px 6px) fixed' : bg);
+  root.setProperty('--font', `'${look.font}'`);
+  document.querySelector('meta[name=theme-color]').content = bg;
+  document.querySelectorAll('[data-theme],[data-font]').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === look.theme || b.dataset.font === look.font));
+  $('custom').value = $('hex').value = look.custom;
+  const photo = look.theme === 'photo', shade = `rgb(0 0 0 / ${look.dim}%)`;
+  document.body.classList.toggle('photo', photo);
+  $('photoTools').hidden = !photo;
+  $('blur').value = look.blur; $('dim').value = look.dim;
+  $('backdrop').style.backgroundImage = photo && photoUrl ? `linear-gradient(${shade}, ${shade}), url("${photoUrl}")` : 'none';
+  $('backdrop').style.filter = photo ? `blur(${look.blur}px)` : 'none';
+  write('look', look);
+}
+document.querySelectorAll('[data-theme]').forEach(b => b.onclick = () => {
+  if (b.dataset.theme === 'photo' && !photoUrl) return $('photo').click();
+  look.theme = b.dataset.theme; applyLook();
+});
+document.querySelectorAll('[data-font]').forEach(b => b.onclick = () => { look.font = b.dataset.font; applyLook() });
+const pickColour = value => { if (/^#[0-9a-f]{6}$/i.test(value)) { look.custom = value; look.theme = 'custom' } applyLook() };
+$('custom').oninput = e => pickColour(e.target.value);
+$('hex').onchange = e => pickColour('#' + e.target.value.trim().replace('#', ''));
+$('done').onclick = () => $('settings').close();
+$('detail').onclose = () => { drawn = ''; render() }; // refresh star badges
+applyLook();
+
+// Your own background image, shrunk and kept on this phone
+const photoStore = () => caches.open('vinyl-photo');
+async function loadPhoto() {
+  const saved = await (await photoStore()).match('photo');
+  if (!saved) return;
+  URL.revokeObjectURL(photoUrl);
+  photoUrl = URL.createObjectURL(await saved.blob());
+  applyLook();
+}
+$('photo').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  $('photoNote').textContent = 'Preparing image…';
+  try {
+    const image = await createImageBitmap(file);
+    const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width * scale; canvas.height = image.height * scale;
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', .85));
+    await (await photoStore()).put('photo', new Response(blob));
+    look.theme = 'photo';
+    await loadPhoto();
+    $('photoNote').textContent = '';
+  } catch { $('photoNote').textContent = 'Could not use that image. Try a JPG or PNG.' }
+};
+$('photoChoose').onclick = () => $('photo').click();
+$('photoRemove').onclick = async () => {
+  await (await photoStore()).delete('photo');
+  URL.revokeObjectURL(photoUrl); photoUrl = '';
+  look.theme = 'oled'; applyLook();
+};
+$('blur').oninput = e => { look.blur = Number(e.target.value); applyLook() };
+$('dim').oninput = e => { look.dim = Number(e.target.value); applyLook() };
+loadPhoto().catch(() => {});
 
 // Record details
 const details = {};
@@ -246,7 +595,7 @@ async function showDetail(record) {
   link.href = `https://www.discogs.com/release/${record.id}`; link.target = '_blank'; link.rel = 'noopener';
   $('detailBody').replaceChildren(sleeve(record), el('h2', '', record.artist),
     el('p', '', record.year ? `${record.title}, ${record.year}` : record.title),
-    ...(record.myNotes ? [el('h3', '', 'Your notes'), el('p', 'notes', record.myNotes)] : []), more, link);
+    ratingBox(record), ...(record.myNotes ? [el('h3', '', 'Your notes'), el('p', 'notes', record.myNotes)] : []), more, link);
   $('detail').showModal();
   try {
     const d = details[record.id] ||= await api(`/releases/${record.id}`);
@@ -353,6 +702,7 @@ $('more').onclick = () => search(true);
 
 render();
 if (!creds) openSettings(); else if (stale(tab)) load(tab);
+if (sideways() && !document.querySelector('dialog[open]')) openFlow();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
