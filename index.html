@@ -34,16 +34,51 @@ dialog::backdrop{background:#000c}
 dialog input{margin:6px 0 14px}
 a{color:#fff}
 .primary{background:#eee;color:#000;font-weight:600}
+.row>input{min-width:0}
+select{font:inherit;color:inherit;background:#1c1c1c;border:0;border-radius:8px;padding:11px}
+#grid{padding-bottom:90px}
+.card,.slot{background:none;padding:0;border-radius:0}
+.card{text-align:left;min-width:0}
+.card .cover,.slot .cover{width:100%}
+#crate{--s:min(68vw,320px,42vh);display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;padding:16px calc(50% - var(--s)/2)}
+.slot{flex:0 0 var(--s);scroll-snap-align:center}
+#caption{text-align:center;padding:0 16px 90px}
+#add{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:2;background:#eee;color:#000;font-weight:600;border-radius:99px;padding:15px 20px;box-shadow:0 4px 20px #000}
+dialog.full{width:100%;max-width:600px;height:100%;max-height:100%;border:0;border-radius:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 40px}
+#term{margin:0 0 8px}
+.result{display:grid;grid-template-columns:84px 1fr;gap:12px;padding:14px 0;border-top:1px solid #2a2a2a}
+.result .cover{align-self:start}
+.result .artist{margin:0}
+.result .artist,.result .title{white-space:normal}
+.actions{grid-column:1/-1;display:flex;gap:8px}
+.actions button{flex:1;font-size:14px}
+button:disabled{opacity:.5}
+.track{padding:6px 0;border-bottom:1px solid #222}
+.notes{white-space:pre-wrap;overflow-wrap:anywhere}
+#toast{position:fixed;inset:auto 16px 90px;margin:0 auto;width:fit-content;max-width:calc(100% - 32px);background:#eee;color:#000;border:0;border-radius:10px;padding:12px 16px}
 </style>
 </head>
 <body>
 <header>
   <div class="row"><h1>My Vinyl</h1><div><button id="refresh">Refresh</button> <button id="open">Settings</button></div></div>
   <div class="tabs"><button data-tab="collection">Collection</button><button data-tab="wants">Wantlist</button></div>
-  <input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title">
+  <div class="row"><input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title"><button id="view">Crate</button></div>
 </header>
 <p id="status" role="status"></p>
-<main id="grid"></main>
+<main><div id="grid"></div><div id="crate" hidden></div><div id="caption" hidden></div></main>
+<button id="add">+ Add vinyl</button>
+<dialog id="adder" class="full">
+  <div class="row"><h2>Add vinyl</h2><button id="addClose">Close</button></div>
+  <form id="find">
+    <input id="term" type="search" required placeholder="Artist, album or catalog number" aria-label="Search Discogs">
+    <div class="row"><select id="mode" aria-label="Search by"><option value="q">Artist or album</option><option value="catno">Catalog number</option></select><button class="primary">Search Discogs</button></div>
+  </form>
+  <p id="findStatus" role="status"></p>
+  <div id="results"></div>
+  <button id="more" hidden>More results</button>
+</dialog>
+<dialog id="detail" class="full"><button id="detailClose">Close</button><div id="detailBody"></div></dialog>
+<div id="toast" popover="manual" role="status"></div>
 <dialog id="settings">
   <form method="dialog" id="form">
     <h2>Settings</h2>
@@ -62,39 +97,52 @@ const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(v
 let creds = read('creds', null), lists = read('lists', {});
 let tab = 'collection', busy = {}, errors = {}, progress = {}, session = 0;
 
-// Ask Discogs for one page (up to 100 records)
-async function getPage(kind, page, c) {
-  const path = kind === 'collection' ? 'collection/folders/0/releases' : 'wants';
-  const url = `https://api.discogs.com/users/${encodeURIComponent(c.user)}/${path}?per_page=100&page=${page}&token=${encodeURIComponent(c.token)}`;
+// Every Discogs request goes through here, to respect the rate limit
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+let stamps = [], pauseUntil = 0, dirty = {};
+async function api(path, params = {}, method = 'GET', c = creds) {
+  const url = `https://api.discogs.com${path}?${new URLSearchParams({ ...params, token: c.token })}`;
   for (let attempt = 0; ; attempt++) {
+    while (Date.now() < pauseUntil || (stamps = stamps.filter(t => Date.now() - t < 60000)).length >= 55) await sleep(1000);
+    stamps.push(Date.now());
     let res;
-    try { res = await fetch(url) }
-    catch { throw new Error('Could not reach Discogs. Check your internet and your token, wait a minute, then tap Refresh.') }
-    if (res.status === 429 && attempt < 3) { await new Promise(done => setTimeout(done, 30000)); continue }
-    if (res.ok) return res.json();
+    try { res = await fetch(url, { method, cache: 'no-store' }) }
+    catch { throw new Error(method === 'GET'
+      ? 'Could not reach Discogs. Check your internet and token, wait a minute, then try again.'
+      : 'Discogs did not confirm the add. Check your list on Discogs before trying again.') }
+    const left = res.headers.get('X-Discogs-Ratelimit-Remaining');
+    if (left !== null && Number(left) < 3) pauseUntil = Date.now() + 10000;
+    if (res.status === 429 && attempt < 3) { pauseUntil = Date.now() + 30000; continue }
+    if (res.ok) return res.status === 204 ? null : res.json();
     const messages = {
       401: 'Discogs rejected your token. Open Settings and paste it again.',
-      403: 'This list is private. Check that the username and token belong to the same account.',
-      404: 'Discogs has no user with that name. Check the spelling in Settings.',
-      429: 'Discogs is busy. Wait a minute, then tap Refresh.'
+      403: 'Discogs blocked that. Check that the username and token belong to the same account.',
+      404: path.startsWith('/users/') ? 'Discogs could not find that user or record. Check your username in Settings.' : 'Discogs could not find that record.',
+      429: 'Discogs is busy. Wait a minute, then try again.'
     };
     throw new Error(messages[res.status] || `Discogs had a problem (code ${res.status}). Try again shortly.`);
   }
 }
+const userPath = (c, rest) => `/users/${encodeURIComponent(c.user)}/${rest}`;
+const getPage = (kind, page, c) => api(userPath(c, kind === 'collection' ? 'collection/folders/0/releases' : 'wants'), { per_page: 100, page }, 'GET', c);
 
-// Keep only what the app shows, so it fits on the phone
+const cleanName = name => name.replace(/ \(\d+\)|\*/g, '');
+const byName = (a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title);
+const stale = kind => !lists[kind] || lists[kind].some(r => !r.id);
 function toRecord(item) {
-  const info = item.basic_information;
+  const info = item.basic_information, notes = item.notes;
   const artist = info.artists.map((a, i) => {
-    const name = a.name.replace(/ \(\d+\)$/, '');
+    const name = cleanName(a.name);
     if (i === info.artists.length - 1) return name;
     return name + (a.join && a.join !== ',' ? ` ${a.join} ` : ', ');
   }).join('');
-  return { artist, title: info.title, cover: info.cover_image || info.thumb || '' };
+  const myNotes = Array.isArray(notes) ? notes.filter(n => n.field_id === 3).map(n => n.value).join('\n') : notes || '';
+  return { id: item.id, artist, title: info.title, year: info.year || '', cover: info.cover_image || info.thumb || '', myNotes };
 }
 
 async function load(kind) {
-  if (!creds || busy[kind]) return;
+  if (!creds) return;
+  if (busy[kind]) { dirty[kind] = true; return }
   const mine = session, c = creds;
   busy[kind] = true; errors[kind] = ''; progress[kind] = ''; render();
   try {
@@ -107,12 +155,13 @@ async function load(kind) {
       items.push(...(data.releases || data.wants).map(toRecord));
       progress[kind] = `page ${page} of ${pages}`; render();
     } while (++page <= pages);
-    items.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
-    lists[kind] = items; write('lists', lists);
+    lists[kind] = items.sort(byName); write('lists', lists);
   } catch (error) {
     if (mine === session) errors[kind] = error.message;
   }
-  if (mine === session) { busy[kind] = false; render() }
+  if (mine !== session) return;
+  busy[kind] = false; render();
+  if (dirty[kind]) { dirty[kind] = false; load(kind) }
 }
 
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -121,17 +170,48 @@ function el(tag, className, text) {
   node.className = className; node.textContent = text || '';
   return node;
 }
-function card(record) {
-  const box = el('article', ''), cover = el('div', 'cover');
+function sleeve(record) {
+  const cover = el('div', 'cover');
   if (record.cover) {
     const img = el('img', '');
     img.alt = ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer';
     img.onerror = () => img.remove();
     img.src = record.cover; cover.append(img);
   }
-  box.append(cover, el('div', 'artist', record.artist), el('div', 'title', record.title));
+  return cover;
+}
+function card(record) {
+  const box = el('button', 'card');
+  box.append(sleeve(record), el('div', 'artist', record.artist), el('div', 'title', record.title));
+  box.onclick = () => showDetail(record);
   return box;
 }
+
+// Crate view
+let view = read('view', 'grid'), drawn = '', crateItems = [], focus = 0, waiting = false;
+const step = () => $('crate').firstElementChild?.offsetWidth || 1;
+function slot(record, i) {
+  const box = el('button', 'slot');
+  box.setAttribute('aria-label', `${record.artist}, ${record.title}`);
+  box.append(sleeve(record));
+  box.onclick = () => i === focus ? showDetail(record) : $('crate').scrollTo({ left: i * step(), behavior: 'smooth' });
+  return box;
+}
+function tilt() {
+  const position = $('crate').scrollLeft / step(), slots = $('crate').children;
+  focus = Math.max(0, Math.min(slots.length - 1, Math.round(position)));
+  for (let i = Math.max(0, focus - 4); i < Math.min(slots.length, focus + 5); i++) {
+    const d = Math.max(-1, Math.min(1, i - position)), art = slots[i].firstElementChild;
+    art.style.transform = `perspective(700px) rotateY(${-45 * d}deg) scale(${1 - .18 * Math.abs(d)})`;
+    art.style.opacity = 1 - .5 * Math.abs(d);
+  }
+  const r = crateItems[focus];
+  $('caption').replaceChildren(...(r ? [el('div', 'artist', r.artist), el('div', '', r.title), el('div', 'title', String(r.year)), el('div', 'title', `${focus + 1} of ${crateItems.length}`)] : []));
+}
+$('crate').onscroll = () => {
+  if (!waiting) { waiting = true; requestAnimationFrame(() => { waiting = false; tilt() }) }
+};
+
 function render() {
   document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === tab));
   const all = lists[tab] || [], query = plain($('search').value.trim());
@@ -140,10 +220,109 @@ function render() {
   if (!creds) message = 'Open Settings to connect your Discogs account.';
   else if (errors[tab]) message = errors[tab] + (all.length ? ' Showing your last saved copy.' : '');
   else if (busy[tab]) message = `Loading from Discogs… ${progress[tab]}`;
-  else if (lists[tab] && !all.length) message = 'Nothing here yet. Add records on Discogs, then tap Refresh.';
+  else if (lists[tab] && !all.length) message = 'Nothing here yet. Tap + Add vinyl to start.';
   else if (all.length) message = shown.length ? `${shown.length} records` : 'No matches for that search.';
   $('status').textContent = message;
-  $('grid').replaceChildren(...shown.map(card));
+  const crate = view === 'crate';
+  $('view').textContent = crate ? 'Grid' : 'Crate';
+  $('grid').hidden = crate; $('crate').hidden = $('caption').hidden = !crate;
+  const key = view + tab + shown.map(r => r.id);
+  if (key === drawn) return; // nothing changed, so keep your place
+  drawn = key;
+  const keep = crateItems[focus]?.id;
+  crateItems = crate ? shown : [];
+  $('grid').replaceChildren(...(crate ? [] : shown.map(card)));
+  $('crate').replaceChildren(...crateItems.map(slot));
+  if (crate) { $('crate').scrollLeft = Math.max(0, shown.findIndex(r => r.id === keep)) * step(); tilt() }
+}
+
+// Record details
+const details = {};
+let shownId;
+async function showDetail(record) {
+  shownId = record.id;
+  const more = el('div', '', 'Loading details…');
+  const link = el('a', '', 'View on Discogs');
+  link.href = `https://www.discogs.com/release/${record.id}`; link.target = '_blank'; link.rel = 'noopener';
+  $('detailBody').replaceChildren(sleeve(record), el('h2', '', record.artist),
+    el('p', '', record.year ? `${record.title}, ${record.year}` : record.title),
+    ...(record.myNotes ? [el('h3', '', 'Your notes'), el('p', 'notes', record.myNotes)] : []), more, link);
+  $('detail').showModal();
+  try {
+    const d = details[record.id] ||= await api(`/releases/${record.id}`);
+    if (shownId !== record.id) return;
+    const format = (d.formats || []).map(f => [f.qty > 1 ? `${f.qty} ×` : '', f.name, ...(f.descriptions || []), f.text].filter(Boolean).join(', ')).join('; ');
+    more.textContent = '';
+    more.append(el('h3', '', 'Format'), el('p', '', format || 'Not listed'), el('h3', '', 'Tracklist'),
+      ...(d.tracklist || []).map(t => el('div', 'track', [t.position, t.title, t.duration].filter(Boolean).join('   '))));
+    if (d.notes) more.append(el('h3', '', 'Release notes'), el('p', 'notes', d.notes.replace(/\[(?:a|l)=([^\]]+)\]/g, '$1').replace(/\[[^\]]*\]/g, '')));
+  } catch (error) { if (shownId === record.id) more.textContent = error.message }
+}
+
+// Search Discogs and add records
+let toastTimer;
+function toast(message) {
+  const box = $('toast');
+  box.textContent = message;
+  if (box.matches(':popover-open')) box.hidePopover();
+  box.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => box.hidePopover(), 5000);
+}
+function addButton(record, kind) {
+  const name = kind === 'collection' ? 'Collection' : 'Wantlist';
+  const has = (lists[kind] || []).some(r => r.id === record.id);
+  const button = el('button', '', !has ? `Add to ${name}` : kind === 'collection' ? 'Add another copy' : 'In Wantlist ✓');
+  button.disabled = has && kind === 'wants';
+  button.onclick = async () => {
+    const c = creds, mine = session, before = button.textContent;
+    button.disabled = true; button.textContent = 'Adding…';
+    try {
+      if (kind === 'collection') await api(userPath(c, `collection/folders/1/releases/${record.id}`), {}, 'POST', c);
+      else await api(userPath(c, `wants/${record.id}`), {}, 'PUT', c);
+      if (mine !== session) return;
+      button.textContent = 'Added ✓'; toast(`Added to your ${name}`);
+      if (lists[kind]) { lists[kind] = [...lists[kind], record].sort(byName); write('lists', lists) }
+      render(); load(kind);
+    } catch (error) { toast(error.message); button.textContent = before; button.disabled = false }
+  };
+  return button;
+}
+function result(item) {
+  const cut = item.title.indexOf(' - ');
+  const record = {
+    id: item.id, artist: cut < 0 ? 'Unknown artist' : cleanName(item.title.slice(0, cut)),
+    title: cut < 0 ? item.title : item.title.slice(cut + 3),
+    year: item.year || '', cover: item.cover_image || item.thumb || '', myNotes: ''
+  };
+  const box = el('div', 'result'), info = el('div', ''), actions = el('div', 'actions');
+  info.append(el('div', 'artist', record.artist), el('div', '', record.title),
+    el('div', 'title', `Year: ${item.year || 'unknown'}`), el('div', 'title', `Country: ${item.country || 'unknown'}`),
+    el('div', 'title', `Label: ${item.label?.[0] || 'unknown'}`), el('div', 'title', `Cat. no: ${item.catno || 'none'}`),
+    el('div', 'title', (item.format || []).join(', ')));
+  actions.append(addButton(record, 'collection'), addButton(record, 'wants'));
+  const thumb = sleeve({ cover: item.thumb || record.cover });
+  thumb.onclick = () => showDetail(record);
+  box.append(thumb, info, actions);
+  return box;
+}
+let terms, resultPage = 1, searchId = 0;
+async function search(next) {
+  const id = ++searchId;
+  resultPage = next ? resultPage + 1 : 1;
+  if (!next) { terms = { [$('mode').value]: $('term').value.trim() }; $('results').replaceChildren() }
+  $('findStatus').textContent = 'Searching…'; $('more').hidden = true;
+  try {
+    const data = await api('/database/search', { ...terms, type: 'release', format: 'Vinyl', per_page: 25, page: resultPage });
+    if (id !== searchId) return;
+    $('results').append(...data.results.map(result));
+    $('findStatus').textContent = data.pagination.items ? `${data.pagination.items} pressings found` : 'No vinyl found. Try fewer words.';
+    $('more').hidden = resultPage >= data.pagination.pages;
+  } catch (error) {
+    if (id !== searchId) return;
+    $('findStatus').textContent = error.message;
+    if (next) { resultPage--; $('more').hidden = false }
+  }
 }
 
 function openSettings() {
@@ -152,11 +331,11 @@ function openSettings() {
 }
 function reset(newCreds) {
   session++; creds = newCreds; lists = {}; busy = {}; errors = {};
-  write('creds', creds); write('lists', lists); render();
+  write('creds', creds); $('results').replaceChildren(); write('lists', lists); render();
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
   tab = b.dataset.tab; render();
-  if (!lists[tab]) load(tab);
+  if (stale(tab)) load(tab);
 });
 $('search').oninput = render;
 $('refresh').onclick = () => creds ? load(tab) : openSettings();
@@ -165,8 +344,15 @@ $('close').onclick = () => $('settings').close();
 $('forget').onclick = () => { reset(null); $('settings').close() };
 $('form').onsubmit = () => { reset({ user: $('user').value.trim(), token: $('token').value.trim() }); load(tab) };
 
+$('view').onclick = () => { view = view === 'grid' ? 'crate' : 'grid'; write('view', view); render() };
+$('add').onclick = () => creds ? $('adder').showModal() : openSettings();
+$('addClose').onclick = () => $('adder').close();
+$('detailClose').onclick = () => $('detail').close();
+$('find').onsubmit = e => { e.preventDefault(); $('term').blur(); search(false) };
+$('more').onclick = () => search(true);
+
 render();
-if (!creds) openSettings(); else if (!lists[tab]) load(tab);
+if (!creds) openSettings(); else if (stale(tab)) load(tab);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
