@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&family=Playfair+Display:wght@400;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700&family=DM+Sans:wght@300;400;500;600;700&family=Fraunces:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600;700&family=Syne:wght@400;500;600;700&family=Shrikhand&display=swap">
 <style>
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -126,14 +126,72 @@ body.photo{text-shadow:0 1px 4px #000}
 body.photo header{background:#0009;backdrop-filter:blur(14px)}
 body.photo #settings::backdrop{background:#0003}
 input[type=range]{padding:0;border:0;background:none;accent-color:#eee}
+/* header */
+header h1{font-family:'Shrikhand',cursive;font-weight:400;font-synthesis:none;font-size:clamp(24px,7.4vw,30px);line-height:1.3;letter-spacing:.5px;padding:0 4px;white-space:nowrap;text-shadow:none;background:linear-gradient(#fff3d1 20%,#ffb454 60%,#e4683f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 9px #ff8a3d66)}
+.tools{display:flex;gap:6px}
+.tools button,.views button{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 11px;font-size:13px;white-space:nowrap;border:1px solid #ffffff30}
+.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs{margin:8px 0}
+#search{height:42px;padding:0 16px;border-radius:999px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#view .grid-i,body.crate #view .crate-i{display:none}
+body.crate #view .grid-i{display:block}
+body.crate #status{padding:2px 12px;min-height:0;font-size:12px}
+#crate{--s:max(150px,min(74vw,calc(100dvh - 560px)))}
+/* glass add button */
+#add,body.crate #add{font-size:0;padding:0;width:52px;height:52px;border-radius:50%;background:#14141499;color:#fff;border:1.5px solid #ffffffa6;backdrop-filter:blur(12px);box-shadow:0 4px 18px #000a,inset 0 0 0 4px #ffffff0d}
+#add::after,body.crate #add::after{content:"+";font-size:28px;font-weight:300;line-height:1}
+/* settings accordions */
+#settings{width:min(94vw,400px);max-height:88dvh;padding:0;overflow:hidden}
+#settings[open]{display:flex;flex-direction:column}
+.scroll{overflow-y:auto;min-height:0;padding:16px}
+.scroll h2{margin:0 0 12px}
+.foot{padding:12px 16px;border-top:1px solid #ffffff1f}
+.foot button{width:100%;height:46px}
+.acc{border:1px solid #ffffff26;border-radius:16px;margin-bottom:10px;overflow:hidden}
+.acc-head{display:flex;width:100%;height:52px;align-items:center;justify-content:space-between;padding:0 16px;border:0;border-radius:0}
+.acc-head:active:not(:disabled){transform:none}
+.chev{transition:transform .3s}
+.open .chev{transform:rotate(180deg)}
+.acc-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease}
+.acc-body>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility .3s}
+.open .acc-body{grid-template-rows:1fr}
+.open .acc-body>div{visibility:visible}
+.pad{display:flex;flex-direction:column;gap:10px;padding:4px 12px 14px}
+.pad.inner{padding:0}
+.pad p,.pad input{margin:0}
+.pad label{display:flex;flex-direction:column;gap:6px}
+.pad>button{min-height:46px}
+.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.chips.two{grid-template-columns:1fr 1fr}
+.chips button{height:48px;padding:0 4px;font-size:12px;line-height:1.15;border-radius:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid #ffffff26;border-radius:999px}
+.seg button{height:38px;border:0}
+.seg button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #fff}
+/* chosen weight, keeping headings a step heavier */
+body{font-weight:var(--weight,400)}
+.artist,h2,h3,.acc-head,.primary{font-weight:var(--head,600)}
+.title,.hint{font-weight:var(--sub,400)}
+@media (orientation:landscape) and (max-height:600px){
+.tabs{margin:0;flex:1 1 180px}
+header>#search{flex:1 1 140px;width:auto;min-width:0}
+.views{margin:0;flex:none}
+}
 </style>
 </head>
 <body>
 <div id="backdrop" aria-hidden="true"></div>
 <header>
-  <div class="row"><h1>My Vinyl</h1><div><button id="refresh">Refresh</button> <button id="open">Settings</button></div></div>
+  <div class="row"><h1>My Vinyl</h1><div class="tools">
+    <button id="refresh"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>Refresh</button>
+    <button id="open"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M13 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0"/></svg>Settings</button>
+  </div></div>
   <div class="tabs"><button data-tab="collection">Collection</button><button data-tab="wants">Wantlist</button></div>
-  <div class="row"><input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title"><button id="view">Crate</button><button id="flowOpen">Cover Flow</button></div>
+  <input id="search" type="search" placeholder="Search artist or title" aria-label="Search artist or title">
+  <div class="views">
+    <button id="view"><svg class="i crate-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10M5 8h14M4 11h16v9H4z"/></svg><svg class="i grid-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span id="viewLabel">Crate</span></button>
+    <button id="flowOpen"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8v14H8zM3 7l2 1v8l-2 1zM21 7l-2 1v8l2 1z"/></svg>Cover Flow</button>
+  </div>
 </header>
 <p id="status" role="status"></p>
 <main><div id="grid"></div><div id="crate" hidden></div><div id="caption" hidden></div></main>
@@ -156,29 +214,24 @@ input[type=range]{padding:0;border:0;background:none;accent-color:#eee}
 </dialog>
 <dialog id="detail" class="full"><button id="detailClose">Close</button><div id="detailBody"></div></dialog>
 <div id="toast" popover="manual" role="status"></div>
-<dialog id="settings">
-  <form method="dialog" id="form">
-    <h2>Settings</h2>
-    <label>Discogs username<input id="user" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
-    <label>Personal access token<input id="token" type="password" autocomplete="off" required></label>
-    <p><a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Get your token from Discogs</a></p>
-    <p class="row"><button type="button" id="close">Close</button><button class="primary">Save and load</button></p>
-    <button type="button" id="forget">Remove my details from this device</button>
-  </form>
-  <h3>Appearance</h3>
-  <div class="chips"><button type="button" data-theme="oled">OLED Black</button><button type="button" data-theme="charcoal">Charcoal</button><button type="button" data-theme="slate">Slate</button><button type="button" data-theme="grooves">Grooves</button><button type="button" data-theme="custom">Custom</button><button type="button" data-theme="photo">My image</button></div>
+<dialog id="settings"><div class="scroll"><h2>Settings</h2><section class="acc open"><button type="button" class="acc-head" aria-expanded="true">Account / Discogs<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="acc-body"><div><form method="dialog" id="form" class="pad">
+  <label>Discogs username<input id="user" autocapitalize="off" autocomplete="off" spellcheck="false" required></label>
+  <label>Personal access token<input id="token" type="password" autocomplete="off" required></label>
+  <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener">Get your token from Discogs</a>
+  <button class="primary">Save and load</button>
+  <button type="button" id="forget">Remove my details</button>
+</form></div></div></section><section class="acc"><button type="button" class="acc-head" aria-expanded="false">Background<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="acc-body"><div><div class="pad"><div class="chips"><button type="button" data-theme="oled">OLED Black</button><button type="button" data-theme="charcoal">Charcoal</button><button type="button" data-theme="slate">Slate</button><button type="button" data-theme="grooves">Grooves</button><button type="button" data-theme="custom">Custom</button><button type="button" data-theme="photo">My image</button></div>
   <div class="row"><input type="color" id="custom" aria-label="Pick a colour"><input id="hex" maxlength="7" aria-label="Hex colour code"></div>
   <p class="hint">Light colours are darkened so text stays readable.</p>
   <input type="file" id="photo" accept="image/*" hidden>
-  <div id="photoTools">
-    <div class="chips"><button type="button" id="photoChoose">Choose image</button><button type="button" id="photoRemove">Remove image</button></div>
+  <div id="photoTools" class="pad inner">
+    <div class="chips two"><button type="button" id="photoChoose">Choose image</button><button type="button" id="photoRemove">Remove image</button></div>
     <label>Blur<input type="range" id="blur" min="0" max="20"></label>
     <label>Darken<input type="range" id="dim" min="10" max="80"></label>
   </div>
-  <p class="hint" id="photoNote" role="status"></p>
-  <div class="chips"><button type="button" data-font="Inter" style="font-family:Inter">Inter</button><button type="button" data-font="Space Grotesk" style="font-family:'Space Grotesk'">Space Grotesk</button><button type="button" data-font="Playfair Display" style="font-family:'Playfair Display'">Playfair Display</button><button type="button" data-font="JetBrains Mono" style="font-family:'JetBrains Mono'">JetBrains Mono</button></div>
-  <p><button type="button" id="done">Done</button> <span class="hint">Version 6</span></p>
-</dialog>
+  <p class="hint" id="photoNote" role="status"></p></div></div></div></section><section class="acc"><button type="button" class="acc-head" aria-expanded="false">Typography<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="acc-body"><div><div class="pad"><div class="chips"><button type="button" data-font="Inter" style="font-family:'Inter'">Inter</button><button type="button" data-font="Space Grotesk" style="font-family:'Space Grotesk'">Space Grotesk</button><button type="button" data-font="Playfair Display" style="font-family:'Playfair Display'">Playfair Display</button><button type="button" data-font="JetBrains Mono" style="font-family:'JetBrains Mono'">JetBrains Mono</button><button type="button" data-font="Outfit" style="font-family:'Outfit'">Outfit</button><button type="button" data-font="DM Sans" style="font-family:'DM Sans'">DM Sans</button><button type="button" data-font="Syne" style="font-family:'Syne'">Syne</button><button type="button" data-font="Fraunces" style="font-family:'Fraunces'">Fraunces</button><button type="button" data-font="Plus Jakarta Sans" style="font-family:'Plus Jakarta Sans'">Plus Jakarta Sans</button></div>
+  <p class="hint">Font weight</p>
+  <div class="seg"><button type="button" data-weight="300" style="font-weight:300">Thin</button><button type="button" data-weight="400" style="font-weight:400">Normal</button><button type="button" data-weight="700" style="font-weight:700">Bold</button></div></div></div></div></section><section class="acc"><button type="button" class="acc-head" aria-expanded="false">About / Data<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="acc-body"><div><div class="pad"><p>My Vinyl, Version 7</p><p class="hint">Your lists, ratings and background image are saved on this device. Record data comes from Discogs.</p></div></div></div></section></div><div class="foot"><button type="button" id="done">Done</button></div></dialog>
 <script>
 const $ = id => document.getElementById(id);
 // Saving and reading data on this device
@@ -437,7 +490,7 @@ function render() {
     lastScreen = view + tab;
     document.querySelector('main').animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'ease-out' });
   }
-  $('view').textContent = crateOn ? 'Grid' : 'Crate';
+  $('viewLabel').textContent = crateOn ? 'Grid' : 'Crate';
   $('grid').hidden = crateOn;
   $('crate').hidden = $('caption').hidden = $('jump').hidden = !crateOn;
   document.body.classList.toggle('crate', crateOn);
@@ -526,8 +579,12 @@ function applyLook() {
   root.setProperty('--page', look.theme === 'grooves' ? 'repeating-radial-gradient(circle at 50% -30%, #1a1a1a 0 2px, #0e0e0e 2px 6px) fixed' : bg);
   root.setProperty('--font', `'${look.font}'`);
   document.querySelector('meta[name=theme-color]').content = bg;
-  document.querySelectorAll('[data-theme],[data-font]').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === look.theme || b.dataset.font === look.font));
+  document.querySelectorAll('[data-theme],[data-font],[data-weight]').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === look.theme || b.dataset.font === look.font || Number(b.dataset.weight) === (look.weight || 400)));
   $('custom').value = $('hex').value = look.custom;
+  const weight = look.weight || 400;
+  root.setProperty('--weight', weight);
+  root.setProperty('--head', Math.min(700, weight + 200));
+  root.setProperty('--sub', weight === 700 ? 500 : weight);
   const photo = look.theme === 'photo', shade = `rgb(0 0 0 / ${look.dim}%)`;
   document.body.classList.toggle('photo', photo);
   $('photoTools').hidden = !photo;
@@ -544,6 +601,15 @@ document.querySelectorAll('[data-font]').forEach(b => b.onclick = () => { look.f
 const pickColour = value => { if (/^#[0-9a-f]{6}$/i.test(value)) { look.custom = value; look.theme = 'custom' } applyLook() };
 $('custom').oninput = e => pickColour(e.target.value);
 $('hex').onchange = e => pickColour('#' + e.target.value.trim().replace('#', ''));
+document.querySelectorAll('[data-weight]').forEach(b => b.onclick = () => { look.weight = Number(b.dataset.weight); applyLook() });
+document.querySelectorAll('.acc-head').forEach(head => head.onclick = () => {
+  const chosen = head.parentElement, opening = !chosen.classList.contains('open');
+  document.querySelectorAll('.acc').forEach(section => {
+    const on = section === chosen && opening;
+    section.classList.toggle('open', on);
+    section.firstElementChild.setAttribute('aria-expanded', on);
+  });
+});
 $('done').onclick = () => $('settings').close();
 $('detail').onclose = () => { drawn = ''; render() }; // refresh star badges
 applyLook();
@@ -689,7 +755,6 @@ document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
 $('search').oninput = render;
 $('refresh').onclick = () => creds ? load(tab) : openSettings();
 $('open').onclick = openSettings;
-$('close').onclick = () => $('settings').close();
 $('forget').onclick = () => { reset(null); $('settings').close() };
 $('form').onsubmit = () => { reset({ user: $('user').value.trim(), token: $('token').value.trim() }); load(tab) };
 
