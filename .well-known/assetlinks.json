@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.sebastian.myvinyl",
+        "sha256_cert_fingerprints": ["01:94:CF:B8:54:1F:F5:A0:32:BE:C8:B8:CB:10:8C:AE:24:B5:D1:40:BB:D7:77:8F:93:79:C7:8E:1E:0B:9D:1A"]
+      }
+    }]
